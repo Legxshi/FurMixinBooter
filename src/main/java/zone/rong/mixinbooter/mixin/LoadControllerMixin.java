@@ -52,7 +52,6 @@ public class LoadControllerMixin {
 
         // Instantiate all @MixinLoader annotated classes
         Set<ASMDataTable.ASMData> annotatedData = asmDataTable.getAll(MixinLoader.class.getName());
-
         if (!annotatedData.isEmpty()) {
             for (ASMDataTable.ASMData annotated : annotatedData) {
                 try {

@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import zone.rong.mixinbooter.MixinBooterPlugin;
-
 import java.lang.reflect.Field;
 import java.util.*;
 

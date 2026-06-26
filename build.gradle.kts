@@ -8,7 +8,7 @@ plugins {
 
 val mod_name = "FurMixinBooter"
 val mod_id = "furmixinbooter"
-val mod_version = "10.7+1"
+val mod_version = "11.0+1"
 
 val mod_base = "zone.rong.mixinbooter"
 val mc_version = "1.8.9"
@@ -22,7 +22,7 @@ java {
 
 tasks.wrapper {
     distributionType = Wrapper.DistributionType.BIN
-    gradleVersion = "8.14.3"
+    gradleVersion = "8.14.5"
 }
 
 loom {
@@ -98,11 +98,11 @@ dependencies {
     annotationProcessor("com.google.guava:guava:17.0")
     annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
 
-    shadowImpl("com.github.Legxshi:FurMixin:2efc3aa627") { isTransitive = false }
-    annotationProcessor("com.github.Legxshi:FurMixin:2efc3aa627")
+    shadowImpl("com.github.Legxshi:FurMixin:b7a770cf8a") { isTransitive = false }
+    annotationProcessor("com.github.Legxshi:FurMixin:b7a770cf8a")
 
-    shadowImpl("io.github.llamalad7:mixinextras-common:0.5.3") { isTransitive = false }
-    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.3")
+    shadowImpl("io.github.llamalad7:mixinextras-common:0.5.4") { isTransitive = false }
+    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.4")
 
     // If you don't want to log in with your real minecraft account, remove this line
     //runtimeOnly("me.djtheredstoner:DevAuth-forge-legacy:1.2.2")
