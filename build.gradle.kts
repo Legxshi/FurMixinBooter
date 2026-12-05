@@ -1,14 +1,14 @@
 plugins {
     idea
     java
-    id("gg.essential.loom") version "1.10.+"
+    id("gg.essential.loom") version "1.15.+"
     id("dev.architectury.architectury-pack200") version "0.1.3"
-    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("com.gradleup.shadow") version "9.5.1"
 }
 
 val mod_name = "FurMixinBooter"
 val mod_id = "furmixinbooter"
-val mod_version = "11.0+1"
+val mod_version = "11.0+2"
 
 val mod_base = "zone.rong.mixinbooter"
 val mc_version = "1.8.9"
@@ -22,7 +22,7 @@ java {
 
 tasks.wrapper {
     distributionType = Wrapper.DistributionType.BIN
-    gradleVersion = "8.14.5"
+    gradleVersion = "9.7.0" // "8.14.5"
 }
 
 loom {
@@ -38,7 +38,7 @@ loom {
             property("mixin.checks.interfaces", "true")
             property("mixin.debug.export", "true")
 
-            programArgs("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
+            //programArgs("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
 
             //"-ea:${project.group}"
 
@@ -98,11 +98,11 @@ dependencies {
     annotationProcessor("com.google.guava:guava:17.0")
     annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
 
-    shadowImpl("com.github.Legxshi:FurMixin:b7a770cf8a") { isTransitive = false }
-    annotationProcessor("com.github.Legxshi:FurMixin:b7a770cf8a")
+    shadowImpl("com.github.Legxshi:FurMixin:6f80cb9267") { isTransitive = false }
+    annotationProcessor("com.github.Legxshi:FurMixin:6f80cb9267")
 
-    shadowImpl("io.github.llamalad7:mixinextras-common:0.5.4") { isTransitive = false }
-    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.4")
+    shadowImpl("io.github.llamalad7:mixinextras-common:0.5.5") { isTransitive = false }
+    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.5")
 
     // If you don't want to log in with your real minecraft account, remove this line
     //runtimeOnly("me.djtheredstoner:DevAuth-forge-legacy:1.2.2")
@@ -119,7 +119,7 @@ tasks.withType(org.gradle.jvm.tasks.Jar::class) {
         //this["ForceLoadAsMod"] = true
         this["FMLCorePlugin"] = "zone.rong.mixinbooter.MixinBooterPlugin"
 
-        this["TweakClass"] = "org.spongepowered.asm.launch.MixinTweaker"
+        //this["TweakClass"] = "org.spongepowered.asm.launch.MixinTweaker"
         this["Premain-Class"] = "org.spongepowered.tools.agent.MixinAgent"
         this["Agent-Class"] = "org.spongepowered.tools.agent.MixinAgent"
         this["Can-Redefine-Classes"] = true
@@ -147,8 +147,7 @@ tasks.processResources {
 
 val remapJar by tasks.named<net.fabricmc.loom.task.RemapJarTask>("remapJar") {
     archiveClassifier.set("")
-    from(tasks.shadowJar)
-    inputFile.set(tasks.shadowJar.get().archiveFile)
+    inputFile.set(tasks.shadowJar.flatMap { it.archiveFile })
     archiveBaseName.set(mod_archives_name)
 }
 
@@ -162,8 +161,8 @@ tasks.shadowJar {
     archiveClassifier.set("non-obfuscated-with-deps")
     configurations = listOf(shadowImpl)
     doLast {
-        configurations.forEach {
-            println("Copying dependencies into mod: ${it.files}")
+        shadowImpl.files.forEach { file ->
+            println("Copying dependencies into mod: $file")
         }
     }
 
@@ -186,7 +185,11 @@ tasks.shadowJar {
         "com.example/**",
         "META-INF/*.RSA",
         "LICENSE_MixinExtras",
-        "README.md"
+        "README.md",
+
+        "org/spongepowered/asm/launch/MixinLaunchPlugin*.class",
+        "org/spongepowered/asm/launch/MixinTransformationService*.class",
+        "org/spongepowered/asm/launch/platform/container/ContainerHandleModLauncherEx*.class"
     )
 
     // If you want to include other dependencies and shadow them, you can relocate them in here

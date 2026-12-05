@@ -19,7 +19,7 @@ public class MixinBooterModContainer extends DummyModContainer {
         meta.name = "FurMixinBooter";
         meta.description = "A mod that provides the Sponge Mixin library, a standard API for mods to load mixins targeting Minecraft and other mods, and associated useful utilities on 1.8.";
         meta.credits = "Thanks to CleanroomMC + LegacyModdingMC + Fabric for providing the initial mixin fork.";
-        meta.version = "10.7+1";
+        meta.version = "11.0+2";
         meta.logoFile = "/assets/icon.png";
         meta.authorList.add("Legxshi");
         meta.authorList.add("Rongmario");

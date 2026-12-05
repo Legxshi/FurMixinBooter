@@ -15,7 +15,7 @@ dependencies {
     annotationProcessor("com.github.Legxshi:FurMixinBooter:VERSION") { isTransitive = false }
 }
 ```
-Note: If you don't know what version to use, I recommend
+Note: If you don't know what version to use, I recommend 
 [![](https://www.jitpack.io/v/Legxshi/FurMixinBooter.svg)](https://www.jitpack.io/#Legxshi/FurMixinBooter)
 
 - Use it as if you had normal mixins, and add this code to your manifest

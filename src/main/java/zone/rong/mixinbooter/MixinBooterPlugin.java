@@ -6,7 +6,6 @@ import net.minecraft.launchwrapper.Launch;
 import net.minecraftforge.fml.common.*;
 import net.minecraftforge.fml.common.discovery.ASMDataTable;
 import net.minecraftforge.fml.common.discovery.ModCandidate;
-import net.minecraftforge.fml.relauncher.CoreModManager;
 import net.minecraftforge.fml.relauncher.FMLInjectionData;
 import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 import org.apache.logging.log4j.LogManager;
@@ -18,15 +17,17 @@ import org.spongepowered.asm.mixin.transformer.Config;
 import org.spongepowered.asm.util.PrettyPrinter;
 import org.spongepowered.asm.util.asm.ASM;
 import zone.rong.mixinbooter.fix.MixinFixer;
-
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.*;
 import java.util.function.Supplier;
 
 @IFMLLoadingPlugin.Name("FurMixinBooter")
+@IFMLLoadingPlugin.MCVersion("1.8.9")
 @IFMLLoadingPlugin.SortingIndex(Integer.MIN_VALUE + 1)
 public final class MixinBooterPlugin implements IFMLLoadingPlugin {
 
@@ -53,6 +54,7 @@ public final class MixinBooterPlugin implements IFMLLoadingPlugin {
     }
 
     public MixinBooterPlugin() {
+        this.bootFurMixin();
         this.addTransformationExclusions();
         this.initialize();
     }
@@ -76,6 +78,10 @@ public final class MixinBooterPlugin implements IFMLLoadingPlugin {
     public void injectData(Map<String, Object> data) {
         Object coremodList = data.get("coremodList");
         if (coremodList instanceof List) {
+            LOGGER.info("Gathering present mods...");
+            this.gatherPresentMods();
+            this.afterAll();
+
             Collection<IEarlyMixinLoader> earlyLoaders = this.gatherEarlyLoaders((List) coremodList);
             this.loadEarlyLoaders(earlyLoaders);
             this.recordConfigOwners();
@@ -93,33 +99,53 @@ public final class MixinBooterPlugin implements IFMLLoadingPlugin {
         Launch.classLoader.addTransformerExclusion("scala.");
     }
 
-    private void initialize() {
-        GlobalProperties.put(getCleanroomDisableMixinConfigs(), new HashSet<>());
-
+    private void bootFurMixin() {
+        // Makes this coremod run during discovery before Forge constructs the rest of the tweakers.
+        ClassLoader launcher = Launch.class.getClassLoader();
+        URL source = MixinBooterPlugin.class.getProtectionDomain().getCodeSource().getLocation();
         try {
-            Field quickDeobf = CoreModManager.class.getDeclaredField("deobfuscatedEnvironment");
-            quickDeobf.setAccessible(true);
-
-            if ((boolean) quickDeobf.get(null)) {
-                GlobalProperties.put("FURMIXINBOOTER_DEV_ENVIRONMENT", new Object());
+            if (launcher instanceof URLClassLoader && !Arrays.asList(((URLClassLoader) launcher).getURLs()).contains(source)) {
+                Method addUrl = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
+                addUrl.setAccessible(true);
+                addUrl.invoke(launcher, source);
             }
 
-        } catch (Exception ignored) {}
+            Class<?> bootstrap = Class.forName("org.spongepowered.asm.launch.MixinBootstrap", false, launcher);
+            bootstrap.getMethod("start");
 
+            Class<?> handles = Class.forName("org.spongepowered.asm.util.Handles", false, launcher);
+            if (!bootstrap.getProtectionDomain().getCodeSource().equals(handles.getProtectionDomain().getCodeSource())) {
+                throw new IllegalStateException("Mixin classes were loaded from different jars");
+            }
+
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("FurMixin wasn't loaded first... Is there another mixin conflicting ours?", e);
+        }
+
+        Launch.classLoader.addClassLoaderExclusion("org.spongepowered.asm.launch.");
+    }
+
+    private void initialize() {
         LOGGER.info("Initializing Mixins...");
-        MixinBootstrap.init();
+        MixinBootstrap.start();
+        this.queueMixinTweaker();
 
-        Mixins.addConfiguration("mixin.mixinbooter.init.json");
-
+        GlobalProperties.put(getCleanroomDisableMixinConfigs(), new HashSet<>());
         LOGGER.info("Initializing MixinExtras...");
         this.initMixinExtras();
 
+        Mixins.addConfiguration("mixin.mixinbooter.init.json");
         MixinFixer.patchAncientModMixinsLoadingMethod();
+    }
 
-        LOGGER.info("Gathering present mods...");
-        this.gatherPresentMods();
+    private void queueMixinTweaker() {
+        String tweaker = "org.spongepowered.asm.launch.MixinTweaker";
 
-        this.afterAll();
+        @SuppressWarnings("unchecked")
+        List<String> queued = (List<String>) Launch.blackboard.get("TweakClasses");
+        if (!queued.contains(tweaker)) {
+            queued.add(tweaker);
+        }
     }
 
     private void initMixinExtras() {
