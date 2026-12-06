@@ -1,6 +1,7 @@
 plugins {
     idea
     java
+	id("maven-publish")
     id("gg.essential.loom") version "1.15.+"
     id("dev.architectury.architectury-pack200") version "0.1.3"
     id("com.gradleup.shadow") version "9.5.1"
@@ -20,11 +21,6 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(8))
 }
 
-tasks.wrapper {
-    distributionType = Wrapper.DistributionType.BIN
-    gradleVersion = "9.7.0" // "8.14.5"
-}
-
 loom {
     log4jConfigs.from(file("log4j2.xml"))
 
@@ -37,10 +33,6 @@ loom {
             property("fml.coreMods.load", "zone.rong.mixinbooter.MixinBooterPlugin")
             property("mixin.checks.interfaces", "true")
             property("mixin.debug.export", "true")
-
-            //programArgs("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
-
-            //"-ea:${project.group}"
 
             isIdeConfigGenerated = true
         }
@@ -88,6 +80,12 @@ val shadowImpl: Configuration by configurations.creating {
     configurations.implementation.get().extendsFrom(this)
 }
 
+val shadowSources: Configuration by configurations.creating {
+    isCanBeResolved = true
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:1.8.9")
     mappings("de.oceanlabs.mcp:mcp_stable:22-1.8.9")
@@ -98,11 +96,13 @@ dependencies {
     annotationProcessor("com.google.guava:guava:17.0")
     annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
 
-    shadowImpl("com.github.Legxshi:FurMixin:6f80cb9267") { isTransitive = false }
-    annotationProcessor("com.github.Legxshi:FurMixin:6f80cb9267")
+    shadowImpl("com.github.Legxshi:FurMixin:9bbbf37116") { isTransitive = false }
+    annotationProcessor("com.github.Legxshi:FurMixin:9bbbf37116")
+	shadowSources("com.github.Legxshi:FurMixin:9bbbf37116:sources@jar")
 
     shadowImpl("io.github.llamalad7:mixinextras-common:0.5.5") { isTransitive = false }
     annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.5")
+	shadowSources("io.github.llamalad7:mixinextras-common:0.5.5:sources@jar")
 
     // If you don't want to log in with your real minecraft account, remove this line
     //runtimeOnly("me.djtheredstoner:DevAuth-forge-legacy:1.2.2")
@@ -116,10 +116,7 @@ tasks.withType(org.gradle.jvm.tasks.Jar::class) {
     archiveBaseName.set(mod_id)
     manifest.attributes.run {
         this["FMLCorePluginContainsFMLMod"] = true
-        //this["ForceLoadAsMod"] = true
         this["FMLCorePlugin"] = "zone.rong.mixinbooter.MixinBooterPlugin"
-
-        //this["TweakClass"] = "org.spongepowered.asm.launch.MixinTweaker"
         this["Premain-Class"] = "org.spongepowered.tools.agent.MixinAgent"
         this["Agent-Class"] = "org.spongepowered.tools.agent.MixinAgent"
         this["Can-Redefine-Classes"] = true
@@ -198,4 +195,48 @@ tasks.shadowJar {
     //relocate("org.spongepowered")
 }
 
-tasks.assemble.get().dependsOn(tasks.remapJar)
+val bundledSourcesJar by tasks.registering(Jar::class) {
+    archiveBaseName.set(mod_id)
+    archiveVersion.set(mod_version)
+    archiveClassifier.set("sources")
+    destinationDirectory.set(layout.buildDirectory.dir("intermediates/sources"))
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    manifest.attributes.clear()
+
+    from(sourceSets.main.get().allJava)
+
+    from({ shadowSources.files.map { zipTree(it) } }) {
+        include("**/*.java")
+        exclude("**/module-info.java")
+    }
+
+    for ((prefix, archiveName) in listOf("FurMixin" to "FurMixin-", "MixinExtras" to "mixinextras-common-")) {
+        from({ shadowSources.files.filter { it.name.startsWith(archiveName, ignoreCase = true) }.map { zipTree(it) } }) {
+            include("**/LICENSE*", "**/NOTICE*")
+            into("META-INF/bundled-source-licenses/$prefix")
+        }
+    }
+	
+    from("LICENSE") {
+        into("META-INF")
+    }
+}
+
+tasks.assemble {
+    dependsOn(remapJar, bundledSourcesJar)
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("maven") {
+            groupId = "com.github.Legxshi"
+            artifactId = "FurMixinBooter"
+            version = providers.environmentVariable("VERSION").orElse(mod_version).get()
+
+            artifact(remapJar)
+            artifact(bundledSourcesJar)
+        }
+    }
+}
